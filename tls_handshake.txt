@@ -1,0 +1,28 @@
+TLS Handshake Explanation
+
+When your computer connects to a website using HTTPS, it performs a TLS handshake to build a secure, encrypted channel.
+The client first says “hello” (ClientHello) and shares supported encryption options and a temporary public key.
+The server replies (ServerHello), picks one encryption method, and sends back its digital certificate to prove identity.
+Both sides then exchange keys using ECDHE (which gives forward secrecy) and confirm that they both derived the same session key.
+After this quick process, all further communication — like web requests and responses — is encrypted with symmetric ciphers such as AES-GCM or ChaCha20-Poly1305.
+
+MITM Protection Mechanisms
+
+TLS prevents man-in-the-middle attacks in several ways:
+
+The server must prove its identity with a trusted certificate signed by a known Certificate Authority (CA).
+
+The handshake uses ephemeral keys (ECDHE) so even if the long-term key leaks later, old sessions stay private.
+
+“Finished” messages include a cryptographic check that ensures no data was changed during the handshake.
+
+Modern browsers also verify that the domain name in the certificate matches the website you’re visiting and that the certificate hasn’t been revoked.
+These layers together make it nearly impossible for someone to intercept or modify your HTTPS traffic unnoticed.
+
+TLS Application in Websites
+
+TLS is what makes HTTPS secure.
+It encrypts all data between your browser and the server so no one can read passwords, messages, or payment info in transit.
+It also ensures the site you’re visiting is genuine (not a fake copy) and that data isn’t altered on the way.
+Most modern sites — including hts.ge — use TLS 1.3 with strong ciphers for faster, safer connections.
+Extra settings like HSTS, OCSP stapling, and certificate transparency make web browsing even more secure.
