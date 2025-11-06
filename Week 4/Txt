@@ -1,0 +1,81 @@
+import os
+import shutil
+import subprocess
+import sys
+from secrets import token_bytes
+def require_openssl():
+    if shutil.which("openssl") is None:
+        sys.exit("ERROR: OpenSSL not found in PATH.")
+
+def run(cmd):
+    print("$", " ".join(cmd))
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        print(res.stdout, res.stderr)
+        sys.exit(f"FAILED: {' '.join(cmd)}")
+
+def make_message():
+    with open("message.txt", "w", encoding="utf-8") as f:
+        f.write("hello world")
+
+def rsa_generate_keys():
+    run(["openssl", "genpkey", "-algorithm", "RSA", "-out", "private.pem",
+         "-pkeyopt", "rsa_keygen_bits:2048"])
+    run(["openssl", "rsa", "-in", "private.pem", "-pubout", "-out", "public.pem"])
+
+def rsa_encrypt_decrypt():
+    run(["openssl", "pkeyutl", "-encrypt", "-pubin", "-inkey", "public.pem",
+         "-in", "message.txt", "-out", "message_rsa_encrypted.bin",
+         "-pkeyopt", "rsa_padding_mode:oaep", "-pkeyopt", "rsa_oaep_md:sha256"])
+    run(["openssl", "pkeyutl", "-decrypt", "-inkey", "private.pem",
+         "-in", "message_rsa_encrypted.bin", "-out", "message_rsa_decrypted.txt",
+         "-pkeyopt", "rsa_padding_mode:oaep", "-pkeyopt", "rsa_oaep_md:sha256"])
+
+def aes_generate_key_iv():
+    key = token_bytes(32)   # 256-bit
+    iv  = token_bytes(16)   # 128-bit (CBC)
+    with open("aes_key.bin", "wb") as f: f.write(key)
+    with open("aes_iv.bin",  "wb") as f: f.write(iv)
+    return key.hex(), iv.hex()
+
+def aes_encrypt_decrypt(key_hex, iv_hex):
+    run(["openssl", "enc", "-aes-256-cbc", "-K", key_hex, "-iv", iv_hex,
+         "-in", "message.txt", "-out", "message_aes_encrypted.bin"])
+    run(["openssl", "enc", "-d", "-aes-256-cbc", "-K", key_hex, "-iv", iv_hex,
+         "-in", "message_aes_encrypted.bin", "-out", "message_aes_decrypted.txt"])
+
+def write_explanation():
+    txt = (
+        "RSA vs AES — Performance & Use-Cases\n\n"
+        "• RSA (asymmetric): ნელია; მცირე მონაცემი/გასაღებებისთვის გამოიყენება, ასევე ხელმოწერებისთვის.\n"
+        "• AES (symmetric): ძალიან სწრაფი; დიდი ფაილები/ტრაფიკი.\n"
+    
+    )
+    with open("rsa_vs_aes.txt", "w", encoding="utf-8") as f: f.write(txt)
+
+def validate():
+    with open("message.txt","rb") as f: m=f.read()
+    with open("message_rsa_decrypted.txt","rb") as f: r=f.read()
+    with open("message_aes_decrypted.txt","rb") as f: a=f.read()
+    if m!=r: sys.exit("RSA validation failed")
+    if m!=a: sys.exit("AES validation failed")
+    print("Validation OK ✅")
+
+def main():
+    require_openssl()
+    make_message()
+    rsa_generate_keys()
+    rsa_encrypt_decrypt()
+    key_hex, iv_hex = aes_generate_key_iv()
+    aes_encrypt_decrypt(key_hex, iv_hex)
+    write_explanation()
+    validate()
+    print("\nFiles ready for GitHub:\n"
+          "- message.txt\n- public.pem\n- private.pem\n"
+          "- message_rsa_encrypted.bin\n- message_rsa_decrypted.txt\n"
+          "- aes_key.bin\n- aes_iv.bin\n- message_aes_encrypted.bin\n"
+          "- message_aes_decrypted.txt\n- rsa_vs_aes.txt")
+
+if __name__ == "__main__":
+    main()
+
